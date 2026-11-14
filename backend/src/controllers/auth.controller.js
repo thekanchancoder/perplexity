@@ -64,60 +64,108 @@ export async function register(req, res) {
 
 }
 
+
 export async function login(req, res) {
+    try {
+        const { email, password } = req.body;
 
-    const { email, password } = req.body
-    const user = userModel.findOne({
-        email
-    })
-    if (!user) {
-        return res.status(400).json({
-            message: "invalid email and password ",
-            success: false,
-            err: 'user not found'
-        });
+        // Find user
+        const user = await userModel.findOne({ email });
 
-        const isPasswordMatch = await user.comparePassword(password)
+        if (!user) {
+            return res.status(400).json({
+                message: "Invalid email and password",
+                success: false
+            });
+        }
+
+        // Compare password
+        const isPasswordMatch = await user.comparePassword(password);
+
         if (!isPasswordMatch) {
             return res.status(400).json({
-                message: 'invalid email and password',
-                success: true,
-                err: "incorrect password"
-            })
-
-
-            if (!user.verified) {
-                return res.status(400).json({
-                    message: 'please verify your email before login ',
-                    success: true,
-                    err: "email not verify"
-                })
-
-                const token = jwt.sign({
-                    id: user._id,
-                    usename: user.username,
-
-
-                }, process.env.JWT_SECRET, { expiresIn: "7d" })
-                res.cookie("token", token)
-                res.status(200).json({
-                    message: "login successfully",
-                    success: true,
-                    user:{
-                        id:user_id,
-                        username:user.username,
-                        email:user.email
-                    }
-                }
-
-                )
-            }
-
-
-
+                message: "Invalid email and password",
+                success: false
+            });
         }
+
+        // Check email verification
+        if (!user.verified) {
+            return res.status(400).json({
+                message: "Please verify your email before login",
+                success: false
+            });
+        }
+
+        // Generate JWT token
+        const token = jwt.sign(
+            {
+                id: user._id,
+                username: user.username
+            },
+            process.env.JWT_SECRET,
+            { expiresIn: "7d" }
+        );
+
+        // Set cookie
+        res.cookie("token", token);
+
+        // Send response
+        return res.status(200).json({
+            message: "Login successfully",
+            success: true,
+            user: {
+                id: user._id,
+                username: user.username,
+                email: user.email
+            }
+        });
+
+    } catch (error) {
+        console.log("Login Error:", error);
+
+        return res.status(500).json({
+            message: "Internal server error",
+            success: false
+        });
     }
 }
+
+
+
+export async function getMe(req, res) {
+    try {
+        const userId = req.user.id;
+
+        const user = await userModel
+            .findById(userId)
+            .select("-password");
+
+        if (!user) {
+            return res.status(404).json({
+                message: "User not found",
+                success: false,
+                err: "User not found"
+            });
+        }
+
+        return res.status(200).json({
+            message: "User details fetched successfully",
+            success: true,
+            user
+        });
+
+    } catch (error) {
+        console.log("GetMe Error:", error);
+
+        return res.status(500).json({
+            message: "Internal server error",
+            success: false
+        });
+    }
+}
+
+
 
 
 export async function verifyEmail(req, res) {
