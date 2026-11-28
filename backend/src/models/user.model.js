@@ -16,6 +16,7 @@ const userSchema = new mongoose.Schema(
             required: [true, "Email is required"],
             unique: true,
             trim: true,
+            lowercase: true
         },
         password: {
             type: String,
@@ -25,6 +26,15 @@ const userSchema = new mongoose.Schema(
         verified: {
             type: Boolean,
             default: false
+        },
+         magicLinkToken: {
+            type: String,
+            default: null
+        },
+
+        magicLinkExpiry: {
+            type: Date,
+            default: null
         }
     },
     {

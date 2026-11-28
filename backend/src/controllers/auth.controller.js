@@ -1,6 +1,8 @@
 import userModel from "../models/user.model.js";
 import jwt from "jsonwebtoken";
+import { randomBytes, createHash } from "node:crypto";
 import { sendEmail } from "../services/mail.service.js"
+import verifyResend from "../config/resend.js";
 
 
 export async function register(req, res) {
@@ -70,7 +72,9 @@ export async function login(req, res) {
         const { email, password } = req.body;
 
         // Find user
-        const user = await userModel.findOne({ email });
+        const user = await userModel.findOne({ 
+            email: email ? email.trim().toLowerCase() : "" 
+        });
 
         if (!user) {
             return res.status(400).json({
@@ -222,6 +226,112 @@ export async function verifyEmail(req, res) {
         });
     }
 }
+
+
+
+
+
+export async function resend(req, res) {
+    try {
+        const { email } = req.body;
+
+        // Check email
+        if (!email) {
+            return res.status(400).json({
+                success: false,
+                message: "Email is required"
+            });
+        }
+
+        // Find user
+        const user = await userModel.findOne({
+            email: email.trim().toLowerCase()
+        });
+
+        if (!user) {
+            return res.status(404).json({
+                success: false,
+                message: "User not found"
+            });
+        }
+
+        // Already verified check
+        if (user.verified) {
+            return res.status(400).json({
+                success: false,
+                message: "Email already verified. Please login."
+            });
+        }
+
+        // Generate new verification token
+        const token = jwt.sign(
+            { email: user.email },
+            process.env.JWT_SECRET,
+            { expiresIn: "10m" }
+        );
+
+        // Verification link with fallback if BACKEND_URL is not set
+        const backendUrl = process.env.BACKEND_URL || "http://localhost:3000";
+        const verificationLink =
+            `${backendUrl}/api/auth/verify-email?token=${token}`;
+
+        // Send email
+        const { data, error } = await verifyResend.emails.send({
+            from: "Your App <onboarding@resend.dev>",
+            to: user.email,
+            subject: "Resend Email Verification",
+
+            html: `
+                <div style="font-family: Arial; padding: 30px; text-align: center;">
+
+                    <h2>Verify Your Email</h2>
+
+                    <p>Click below to verify your email address.</p>
+
+                    <a href="${verificationLink}"
+                       style="
+                           display: inline-block;
+                           padding: 12px 25px;
+                           background: #2563eb;
+                           color: white;
+                           text-decoration: none;
+                           border-radius: 6px;
+                       ">
+                        Verify Email
+                    </a>
+
+                    <p>This link expires in 10 minutes.</p>
+
+                </div>
+            `
+        });
+
+        if (error) {
+            console.log("Email Error:", error);
+
+            return res.status(500).json({
+                success: false,
+                message: "Email could not be sent"
+            });
+        }
+
+        return res.status(200).json({
+            success: true,
+            message: "Verification email sent successfully"
+        });
+
+    } catch (error) {
+        console.log("Resend Error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Internal server error"
+        });
+    }
+}
+
+
+
 
 
 
