@@ -24,7 +24,7 @@ transporter.verify((error, success) => {
 });
 
 // Send Email Function
-export const sendEmail = async ({ to, subject, text, html }) => {
+export const sendEmail = async ({ to, subject, text="", html }) => {
     try {
         console.log("Email recipient:", to);
 
